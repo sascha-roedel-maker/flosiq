@@ -2589,7 +2589,7 @@ body.view-operational .op-simple-top b{font-size:19px}
 
 
 
-/* ===== iPhone Tastatur: Speichern & weiter bleibt sichtbar ===== */
+/* ===== iPhone Tastatur: Speichern bleibt sichtbar ===== */
 :root{--flosiq-keyboard-offset:0px}
 
 body.view-operational .nav{
@@ -3123,22 +3123,18 @@ body.view-management #capture .servicebtn{justify-content:flex-start}
 </div>
 
 <button class="op-main-task" id="opMainTaskBtn" type="button">
-<span class="op-main-task-kicker" id="opMainTaskKicker">JETZT</span>
-<span class="op-main-task-icon" id="opMainTaskIcon">1</span>
-<b id="opNextText">Tellerrücklauf wiegen</b>
-<small id="opMainTaskHint">Antippen und Gewicht eingeben</small>
+<span class="op-main-task-kicker" id="opMainTaskKicker">WIEGUNG</span>
+<span class="op-main-task-icon" id="opMainTaskIcon">＋</span>
+<b id="opNextText">Eimer auswählen</b>
+<small id="opMainTaskHint">Erste oder weitere Wiegung erfassen</small>
 <span class="op-main-task-arrow" id="opMainTaskArrow">→</span>
 </button>
 
-<button class="op-repeat-weigh" id="opRepeatWeighBtn" type="button" hidden>
-<span class="op-repeat-plus">＋</span>
-<span><b>Weitere Wiegung erfassen</b><small>Bereits erfassten Behälter erneut wiegen</small></span>
-<span class="op-repeat-arrow">›</span>
-</button>
+
 
 <div class="op-simple-help">
-<b>Pflichtrunde schnell erledigt.</b>
-<span>Weitere Wiegungen kannst du jederzeit zusätzlich erfassen.</span>
+<b>Freie Reihenfolge</b>
+<span>Tippe einen Eimer an, wenn du ihn wiegen möchtest.</span>
 </div>
 
 
@@ -3299,7 +3295,7 @@ body.view-management #capture .servicebtn{justify-content:flex-start}
 <input id="weightInput" class="weight" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0,000" aria-label="Gewicht in Kilogramm">
 <span class="weight-unit" aria-hidden="true">kg</span>
 </div>
-<button id="opInlineSaveBtn" class="op-inline-save-btn" type="button" aria-label="Speichern und weiter"><span class="op-inline-save-check">✓</span><span>Speichern &amp; weiter</span></button>
+<button id="opInlineSaveBtn" class="op-inline-save-btn" type="button" aria-label="Speichern"><span class="op-inline-save-check">✓</span><span>Speichern</span></button>
 </section>
 
 <section class="capture-card capture-category-card">
@@ -3323,7 +3319,7 @@ body.view-management #capture .servicebtn{justify-content:flex-start}
 
 <div class="capture-save-wrap">
 <button id="saveWasteBtn" class="primary">Eintrag speichern</button>
-<div class="capture-save-hint">Auch bei einem leeren Behälter bitte <b>0 eingeben</b>. FLORESQ springt danach automatisch zum nächsten offenen Schritt.</div>
+<div class="capture-save-hint">Bei einem leeren Behälter bitte <b>0 eingeben</b>.</div>
 </div>
 </section>
 </main>
@@ -4428,9 +4424,7 @@ return [
 ];
 }
 
-function nextOperationalTask(date=state.viewDate||today()){
-return operationalTasks(date).find(x=>!x.done)||null;
-}
+
 
 const $=id=>document.getElementById(id);
 const cat=id=>CATS.find(x=>x.id===id)||CATS[0];
@@ -4814,42 +4808,10 @@ $("opMealsBtn").classList.toggle("done",mealTask.done);
 $("opMealsCheck").textContent=mealTask.done?"✓":"›";
 $("opMealsState").textContent=mealTask.done?`Erledigt · ${meals} Essen`:"Ausgegebene Portionen eintippen → speichern";
 
-document.querySelectorAll("[data-op-bin]").forEach(b=>b.classList.remove("current"));
-const next=tasks.find(x=>!x.done);
-if(next?.type==="bin"){
-document.querySelector(`[data-op-bin="${next.id}"]`)?.classList.add("current");
-}
-
-const complete=done===5;
+const complete=tasks.filter(t=>t.type==="bin").every(t=>t.done);
 $("opStatusCard").classList.toggle("complete",complete);
 $("opNextBanner").classList.toggle("done",complete);
-
-const mainBtn=$("opMainTaskBtn");
-mainBtn.classList.toggle("complete",complete);
-mainBtn.disabled=complete;
-
-if(complete){
-$("opStatusIcon").textContent="✓";
-$("opStatusTitle").textContent="Fertig für heute";
-$("opStatusText").textContent=isToday?"Alles erfasst. Danke!":"Dieser Tag ist vollständig.";
-$("opNextText").textContent="Alles erledigt ✓";
-$("opMainTaskKicker").textContent="FERTIG";
-$("opMainTaskIcon").textContent="✓";
-$("opMainTaskHint").textContent="Für heute musst du nichts mehr machen.";
-}else{
-const remaining=5-done;
-$("opStatusIcon").textContent=done;
-$("opStatusTitle").textContent=`${done} von 5 erledigt`;
-$("opStatusText").textContent="Nur den großen grünen Button benutzen.";
-$("opNextText").textContent=next
-? `${next.label}${next.type==="bin"?" wiegen":" eintragen"}`
-: "Fertig";
-$("opMainTaskKicker").textContent=done===0?"STARTEN":"WEITER";
-$("opMainTaskIcon").textContent=next?.index||"→";
-$("opMainTaskHint").textContent=next?.type==="bin"
-? "Antippen → Gewicht eingeben → speichern"
-: "Antippen → Anzahl eingeben → speichern";
-}
+$("opStatusIcon").textContent=complete?"✓":tasks.filter(t=>t.type==="bin"&&t.done).length;
 
 const dayK=dailyFoodLossKpi(d);
 const simpleKpi=operativeKpiStatus(dayK);
@@ -6564,7 +6526,7 @@ const quickBtn=$("quickAddBtn");
 const saveNext=operational&&activePage==="capture";
 quickBtn.classList.toggle("save-next",saveNext);
 quickBtn.querySelector(".action-circle").textContent=saveNext?"✓":"＋";
-quickBtn.querySelector(".action-label").textContent=saveNext?"Speichern & weiter":"Erfassen";
+quickBtn.querySelector(".action-label").textContent=saveNext?"Speichern":"Erfassen";
 }
 
 function setAppView(view,{navigate=true}={}){
@@ -6929,7 +6891,7 @@ input.placeholder=task.zero
 
 function focusOperationalWeightInput(){
 const input=$("weightInput");
-if(!input)return;
+if(!input||!$("capture").classList.contains("active"))return;
 
 try{
 input.focus({preventScroll:true});
@@ -6940,7 +6902,7 @@ input.focus();
 input.select();
 }
 
-function openOperationalBin(catId,{keepCaptureOpen=false}={}){
+function openOperationalBin(catId){
 
 const d=state.viewDate||today();
 $("wasteDate").value=d;
@@ -6954,19 +6916,7 @@ x=>x.classList.toggle("selected",x.dataset.service==="lunch")
 
 $("weightInput").value="";
 
-const captureAlreadyOpen=$("capture").classList.contains("active");
-
-if(!captureAlreadyOpen||!keepCaptureOpen){
 showPage("capture");
-}else{
-updateOperationalCaptureState();
-}
-
-updateOperationalCaptureState();
-
-/* Dasselbe Eingabefeld bleibt aktiv. So bleibt auf Mobilgeräten
-   die Zahlentastatur möglichst offen und der Mitarbeiter kann
-   direkt den nächsten Wert tippen. */
 requestAnimationFrame(()=>{
 focusOperationalWeightInput();
 setTimeout(focusOperationalWeightInput,60);
@@ -6975,27 +6925,12 @@ setTimeout(focusOperationalWeightInput,180);
 return true;
 }
 
-function goToNextOperationalTask(date=state.viewDate||today()){
-renderOverview();
-const next=nextOperationalTask(date);
-
-if(!next){
-showPage("overview");
-toast("Tageserfassung vollständig ✓");
-return;
-}
-
-if(next.type==="bin"){
-/* Direkt im Erfassungsbildschirm zum nächsten Behälter wechseln. */
-const opened=openOperationalBin(next.id,{keepCaptureOpen:true});
-if(opened!==false)toast(`Jetzt ${next.label} wiegen`);
-return;
-}
-
-/* Nach dem vierten Behälter folgt nur noch die Essenszahl. */
-showPage("overview");
-openMealsDialog();
-toast("Jetzt noch die Essen eintragen");
+// Jede Wiegung endet in der Tagesübersicht. Nur ein bewusster Tipp startet eine neue.
+function finishOperationalWeighing(date){
+  state.viewDate=date;
+  $("weightInput").blur();
+  showPage("overview");
+  renderOverview();
 }
 
 function showPage(page){
@@ -7014,9 +6949,9 @@ const saveNext=state.appView==="operational"&&page==="capture";
 
 quickBtn.classList.toggle("save-next",saveNext);
 quickCircle.textContent=saveNext?"✓":state.appView==="operational"?"→":"＋";
-quickLabel.textContent=saveNext?"Speichern & weiter":state.appView==="operational"?"Weiter":"Erfassen";
+quickLabel.textContent=saveNext?"Speichern":state.appView==="operational"?"Eimer auswählen":"Erfassen";
 
-$("saveWasteBtn").textContent=saveNext?"Speichern → weiter":"Eintrag speichern";
+$("saveWasteBtn").textContent=saveNext?"Speichern":"Eintrag speichern";
 
 if(page==="capture"){
 const d=state.viewDate||today();
@@ -7341,17 +7276,7 @@ if(state.appView==="operational"&&weight===0){
 setZeroBinConfirmed(date,state.selectedCat,true);
 $("weightInput").value="";
 $("noteInput").value="";
-const zeroCategory=state.selectedCat;
-
-/* Erfolgsfeedback kommt erst nach bestätigter lokaler + Cloud-Sicherung. */
-
-if(stayInCapture){
-if(window.FLOSIQ_REPEAT_WEIGHING_MODE&&typeof window.FLOSIQ_FINISH_REPEAT_WEIGHING==="function") window.FLOSIQ_FINISH_REPEAT_WEIGHING(date,zeroCategory);
-else goToNextOperationalTask(date);
-}else{
-showPage("overview");
-renderOverview();
-}
+finishOperationalWeighing(date);
 return true;
 }
 
@@ -7385,7 +7310,7 @@ $("weightInput").value="";
 $("noteInput").value="";
 
 if(stayInCapture&&state.appView==="operational"){
-const savedCategory=state.selectedCat;
+const savedCategory=row.category;
 /* Erfolgsfeedback kommt erst nach bestätigter lokaler + Cloud-Sicherung. */
 
 if(savedCategory==="storage"&&weight>0){
@@ -7414,8 +7339,7 @@ return true;
 }
 }
 
-if(window.FLOSIQ_REPEAT_WEIGHING_MODE&&typeof window.FLOSIQ_FINISH_REPEAT_WEIGHING==="function") window.FLOSIQ_FINISH_REPEAT_WEIGHING(date,savedCategory);
-else goToNextOperationalTask(date);
+finishOperationalWeighing(date);
 }else if(stayInCapture){
 showPage("capture");
 /* Erfolgsfeedback kommt erst nach bestätigter lokaler + Cloud-Sicherung. */
@@ -7536,10 +7460,10 @@ $("storageValueOverline").textContent="LAGER · OPTIONAL";
 $("storageValueTitle").textContent="Einkaufswert bekannt?";
 $("storageValueLabel").textContent="Tatsächlicher Gesamt-Warenwert";
 $("storageValueHint").textContent=
-"Falls bekannt: den tatsächlichen Einkaufswert der gerade entsorgten Ware als Gesamtbetrag eintragen. Beispiel: 3 Packungen zusammen 18,40 €. Ist der Preis nicht bekannt, einfach „Nicht bekannt → weiter“ wählen – dann nutzt FLORESQ automatisch den hinterlegten Lager-Fallback.";
+"Falls bekannt: den tatsächlichen Einkaufswert der gerade entsorgten Ware als Gesamtbetrag eintragen. Beispiel: 3 Packungen zusammen 18,40 €. Ist der Preis nicht bekannt, einfach „Nicht bekannt“ wählen – dann nutzt FLORESQ automatisch den hinterlegten Lager-Fallback.";
 $("removeStorageValueBtn").style.display="none";
-$("cancelStorageValueBtn").textContent="Nicht bekannt → weiter";
-$("saveStorageValueBtn").textContent="Wert speichern → weiter";
+$("cancelStorageValueBtn").textContent="Nicht bekannt";
+$("saveStorageValueBtn").textContent="Wert speichern";
 }else{
 resetStorageValueDialogMode();
 $("removeStorageValueBtn").style.display=exact!=null?"block":"none";
@@ -7560,15 +7484,10 @@ storageValueDlg.close();
 resetStorageValueDialogMode();
 storageValueCurrentEntry=null;
 
-renderOverview();
+if(shouldContinue)finishOperationalWeighing(date);
+else renderOverview();
 renderAnalytics();
-
 if(message)toast(message);
-
-if(shouldContinue){
-if(window.FLOSIQ_REPEAT_WEIGHING_MODE&&typeof window.FLOSIQ_FINISH_REPEAT_WEIGHING==="function") window.FLOSIQ_FINISH_REPEAT_WEIGHING(date,"storage");
-else setTimeout(()=>goToNextOperationalTask(date),80);
-}
 }
 
 function skipOperationalStorageValue(){
@@ -7600,7 +7519,7 @@ if(!storageValueCurrentEntry)return;
 
 const n=valueNum($("storageValueInput").value);
 if(!Number.isFinite(n)||n<=0){
-toast("Bitte Gesamt-Warenwert in € eingeben – oder „Nicht bekannt → weiter“ wählen.");
+toast("Bitte Gesamt-Warenwert in € eingeben – oder „Nicht bekannt“ wählen.");
 $("storageValueInput").focus();
 $("storageValueInput").select();
 return;
@@ -7696,19 +7615,7 @@ $("opMealsBtn").onclick=()=>{
 openMealsDialog();
 };
 
-$("opMainTaskBtn").onclick=()=>{
-const d=state.viewDate||today();
-const next=nextOperationalTask(d);
-if(!next){
-toast("Für heute ist alles erledigt ✓");
-return;
-}
-if(next.type==="bin"){
-openOperationalBin(next.id);
-}else{
-openMealsDialog();
-}
-};
+
 
 $("quickAddBtn").onclick=async()=>{
 const captureActive=$("capture").classList.contains("active");
@@ -7719,18 +7626,7 @@ return;
 }
 
 if(state.appView==="operational"){
-const d=state.viewDate||today();
-const next=nextOperationalTask(d);
-if(!next){
-toast("Für diesen Tag ist bereits alles erledigt ✓");
-return;
-}
-if(next.type==="bin"){
-openOperationalBin(next.id);
-}else{
-openMealsDialog();
-}
-return;
+return $("opMainTaskBtn").click();
 }
 
 quickAddDlg.showModal();
@@ -7740,9 +7636,7 @@ $("quickCancel").onclick=()=>quickAddDlg.close();
 $("quickWasteBtn").onclick=()=>{
 quickAddDlg.close();
 if(state.appView==="operational"){
-const d=state.viewDate||today();
-const next=operationalTasks(d).find(x=>x.type==="bin"&&!x.done);
-if(next)return openOperationalBin(next.id);
+return $("opMainTaskBtn").click();
 }
 showPage("capture");
 };
@@ -8420,8 +8314,8 @@ window.addEventListener(
     kbBtn=document.createElement("button");
     kbBtn.id="iosKeyboardAction";
     kbBtn.type="button";
-    kbBtn.textContent="✓ Speichern & weiter";
-    kbBtn.setAttribute("aria-label","Speichern und weiter");
+    kbBtn.textContent="✓ Speichern";
+    kbBtn.setAttribute("aria-label","Speichern");
     document.body.appendChild(kbBtn);
 
     /* Fokus bleibt im Zahlenfeld, damit iOS die Tastatur nicht vor dem Tap schließt. */
@@ -8484,7 +8378,7 @@ window.addEventListener(
       btn.style.top="";btn.style.bottom="";btn.style.left="";btn.style.right="";btn.style.width="";
       return;
     }
-    btn.textContent=lastFieldId==="mealsInput"?"✓ Essenszahl speichern":"✓ Speichern & weiter";
+    btn.textContent=lastFieldId==="mealsInput"?"✓ Essenszahl speichern":"✓ Speichern";
     requestAnimationFrame(()=>placeInVisibleViewport(btn));
   }
 
@@ -8986,10 +8880,10 @@ renderOperationalHome=function(){
         :`Verifiziert · ${Number(row.meals||0).toLocaleString("de-DE")} Essen`;
   if(binDone<4){
     $("opStatusTitle").textContent=`${binDone} von 4 Pflichtschritten erledigt`;
-    $("opStatusText").textContent="Die vier Food-Waste-Behälter sind die Pflicht. Die Essenszahl kommt danach optional.";
+    $("opStatusText").textContent="Eimer in beliebiger Reihenfolge erfassen. Essenszahl optional.";
   }else if(!mealDone){
     $("opStatusTitle").textContent="Food Waste fertig ✓";
-    $("opStatusText").textContent="Kennst du die Essenszahl schon? Eintragen – oder einfach „liegt noch nicht vor“ wählen.";
+    $("opStatusText").textContent="Alle vier Eimer erfasst. Essenszahl optional.";
   }else{
     $("opStatusTitle").textContent="Fertig für heute";
     $("opStatusText").textContent=row.status==="pending"
@@ -9194,7 +9088,7 @@ body.view-operational.ios-keyboard-action #capture{padding-bottom:96px!important
   5) Beim Start: Geräte-Sicherung restaurieren -> offene Queue senden -> Cloud laden -> UI rendern.
 */
 
-window.FLOSIQ_BUILD="2026-12-14-waste-only";
+window.FLOSIQ_BUILD="2026-12-14-manual-bins";
 
 const IQ_CLOUD_URL="https://erfqfbbpjqqznzvgeguh.supabase.co";
 const IQ_CLOUD_KEY="sb_publishable_wYRiSInH10dpQy39MTRreA_UJ8Oyz6I";
@@ -9745,10 +9639,10 @@ setTimeout(()=>{init().catch(err=>{console.error("FLORESQ persistence v3 init fa
 
 
 
-<dialog id="repeatWeighDialog" aria-label="Weitere Wiegung erfassen">
+<dialog id="repeatWeighDialog" aria-label="Eimer auswählen">
   <div class="repeat-weigh-shell">
     <div class="repeat-weigh-head">
-      <div><h3>Weitere Wiegung</h3><p>Wähle den Behälter. Die neue Wiegung wird als eigener Eintrag gespeichert und zum Tagesgesamtwert addiert.</p></div>
+      <div><h3>Eimer auswählen</h3><p>Wähle den Behälter. Die neue Wiegung wird als eigener Eintrag gespeichert und zum Tagesgesamtwert addiert.</p></div>
       <button class="repeat-weigh-close" id="repeatWeighClose" type="button" aria-label="Schließen">×</button>
     </div>
     <div class="repeat-weigh-date" id="repeatWeighDate">—</div>
@@ -9801,8 +9695,7 @@ setTimeout(()=>{init().catch(err=>{console.error("FLORESQ persistence v3 init fa
   window.addEventListener("pageshow",()=>setTimeout(hydrateCaptureChoices,0));
   hydrateCaptureChoices();
 
-  const repeatDlg=byId("repeatWeighDialog"),repeatBtn=byId("opRepeatWeighBtn"),repeatHost=byId("repeatWeighChoices");
-  window.FLOSIQ_REPEAT_WEIGHING_MODE=false;
+  const repeatDlg=byId("repeatWeighDialog"),repeatHost=byId("repeatWeighChoices");
 
   function renderRepeatChoices(){
     const d=state.viewDate||today();
@@ -9816,44 +9709,22 @@ setTimeout(()=>{init().catch(err=>{console.error("FLORESQ persistence v3 init fa
     renderRepeatChoices();
     if(repeatDlg&&!repeatDlg.open)repeatDlg.showModal();
   }
-  if(repeatBtn)repeatBtn.onclick=openRepeatDialog;
+  byId("opMainTaskBtn").onclick=openRepeatDialog;
   byId("repeatWeighClose")?.addEventListener("click",()=>repeatDlg.close());
   repeatDlg?.addEventListener("click",e=>{if(e.target===repeatDlg)repeatDlg.close();});
   repeatHost?.addEventListener("click",e=>{
     const btn=e.target.closest("[data-repeat-cat]");if(!btn)return;
     const id=btn.dataset.repeatCat;
-    window.FLOSIQ_REPEAT_WEIGHING_MODE=true;
     repeatDlg.close();
     openOperationalBin(id);
   });
 
-  window.FLOSIQ_FINISH_REPEAT_WEIGHING=(date,catId)=>{
-    const label=cat(catId).label;
-    window.FLOSIQ_REPEAT_WEIGHING_MODE=false;
-    showPage("overview");
-    renderOverview();
-    renderAnalytics();
-    toast(`Weitere Wiegung ${label} gespeichert ✓`);
-  };
 
-  /* Direktes Antippen eines bereits erledigten Behälters zählt ebenfalls als Zusatzwiegung.
-     pointerdown setzt den Modus vor dem bestehenden Überproduktions-/Rettungs-Interceptor. */
-  document.addEventListener("pointerdown",e=>{
-    const bin=e.target.closest?.("[data-op-bin]");
-    if(bin&&state.appView==="operational"){
-      const d=state.viewDate||today();
-      window.FLOSIQ_REPEAT_WEIGHING_MODE=!!binTaskState(d,bin.dataset.opBin).done;
-      return;
-    }
-    if(e.target.closest?.("#opMainTaskBtn"))window.FLOSIQ_REPEAT_WEIGHING_MODE=false;
-    if(e.target.closest?.(".nav [data-page]")&&!e.target.closest?.('[data-page="capture"]'))window.FLOSIQ_REPEAT_WEIGHING_MODE=false;
-  },true);
 
   const baseRenderOperationalHomeFix=renderOperationalHome;
   renderOperationalHome=function(){
     const out=baseRenderOperationalHomeFix.apply(this,arguments);
     const d=state.viewDate||today(),bins=operationalTasks(d).filter(x=>x.type==="bin"),done=bins.filter(x=>x.done).length;
-    if(repeatBtn)repeatBtn.hidden=done===0;
     for(const t of bins){
       const ids={plate:"opBinPlateState",prep:"opBinPrepState",storage:"opBinStorageState",overproduction:"opBinOverState"};
       const el=byId(ids[t.id]);if(!el||!t.done)continue;
@@ -10087,10 +9958,8 @@ body.view-management #mgmtSpaceNav button{position:relative!important;z-index:3!
         return;
       }
       if(typeof state!=='undefined'&&state.appView==='operational'){
-        const d=state.viewDate||today();
-        const next=typeof nextOperationalTask==='function'?nextOperationalTask(d):null;
-        if(next?.type==='bin')openOperationalBin(next.id);
-        else if(next?.type==='meals'&&typeof openMealsDialog==='function')openMealsDialog();
+        if(byId("capture").classList.contains("active"))return saveWasteEntry({stayInCapture:true});
+        byId("opMainTaskBtn").click();
       }
     };
   }
