@@ -15,6 +15,62 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=floresq-20261118">
 <link rel="icon" type="image/png" href="./icon-192.png?v=floresq-20261118">
 <title>FLORESQ</title>
+<script src="./multisite-config.js"></script>
+<script src="./multisite-api.js"></script>
+<script id="floresq-site-context">
+/* Runs before FLORESQ's existing scripts. No effect on the legacy root app. */
+(() => {
+  "use strict";
+  const query=new URLSearchParams(location.search);
+  if(!query.has("site"))return;
+  const api=window.FLORESQ_MS_API;
+  const siteKey=query.get("site");
+  const session=api?.readSession();
+  const valid=!!(api?.ready()&&api.validSite(siteKey)&&session?.user?.id&&session?.access_token);
+  // Even an invalid site URL MUST NOT read or write the legacy device data.
+  const scope=valid?"floresq.ms.v1:"+encodeURIComponent(session.user.id)+":"+encodeURIComponent(siteKey)+":":"floresq.ms.blocked:";
+  const storage=Storage.prototype;
+  const get=storage.getItem,set=storage.setItem,remove=storage.removeItem;
+  storage.getItem=function(key){return get.call(this,this===localStorage?scope+key:key);};
+  storage.setItem=function(key,value){return set.call(this,this===localStorage?scope+key:key,value);};
+  storage.removeItem=function(key){return remove.call(this,this===localStorage?scope+key:key);};
+  const context={siteKey:valid?siteKey:"blocked",accountId:valid?session.user.id:null,scope,valid,authorized:false,role:null,name:null,session:valid?session:null};
+  window.FLORESQ_SITE_MODE=context;
+  document.documentElement.classList.add("floresq-site-locked");
+  function gate(message){
+    let el=document.getElementById("floresqSiteGate");
+    if(!el){
+      el=document.createElement("section");el.id="floresqSiteGate";el.setAttribute("role","status");
+      const title=document.createElement("h1");title.textContent="FLORESQ";el.append(title);
+      const p=document.createElement("p");p.id="floresqSiteGateText";el.append(p);
+      const a=document.createElement("a");a.href="./standorte.html";a.textContent="Zur Standortübersicht";el.append(a);
+      document.body.prepend(el);
+    }
+    document.getElementById("floresqSiteGateText").textContent=message;
+  }
+  context.block=message=>{context.authorized=false;document.documentElement.classList.add("floresq-site-locked");gate(message);};
+  context.unlock=()=>{document.documentElement.classList.remove("floresq-site-locked");document.getElementById("floresqSiteGate")?.remove();};
+  context.authorize=async()=>{
+    if(!valid)throw Error("Mehrstandort-Zugang nicht freigegeben. Bitte über die Standortübersicht anmelden.");
+    const verified=await api.ensureSession();
+    if(verified.user.id!==context.accountId)throw Error("Benutzerwechsel: bitte Standort neu öffnen.");
+    const site=await api.authorizeSite(context.siteKey,verified);
+    if(!["operator","manager"].includes(site.role))throw Error("Dieser Zugang ist nur zur Auswertung berechtigt.");
+    context.session=verified;context.role=site.role;context.name=site.name;context.authorized=true;
+    return verified;
+  };
+  document.addEventListener("DOMContentLoaded",()=>{if(document.documentElement.classList.contains("floresq-site-locked"))gate(valid?"Standortberechtigung wird geprüft …":"Standortmodus nicht freigegeben.");},{once:true});
+  // A back/forward-cached screen must not resurrect access after logout.
+  window.addEventListener("pagehide",()=>document.documentElement.classList.add("floresq-site-locked"));
+  window.addEventListener("pageshow",event=>{if(event.persisted){context.authorized=false;location.replace("./standorte.html");}});
+})();
+</script>
+<style>
+html.floresq-site-locked body > :not(#floresqSiteGate){visibility:hidden!important}
+#floresqSiteGate{visibility:visible!important;position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;background:#f5f6f3;color:#075c40;z-index:2147483647;text-align:center;padding:30px}
+#floresqSiteGate h1{font-size:38px;margin:0}#floresqSiteGate p{max-width:480px;color:#42574a;line-height:1.55}#floresqSiteGate a{color:white;background:#075c40;text-decoration:none;padding:13px 22px;border-radius:12px;font-weight:700}
+.floresq-site-label{font-size:13px;color:var(--muted);font-weight:750;margin:0 0 8px}
+</style>
 
 <style>
 :root{--green:#8BC53F;--green2:#5aa516;--dark:#1f5b27;--bg:#f5f6f3;--card:#fff;--text:#171a18;--muted:#6b706c;--line:#e5e7e3;--danger:#b42318;--amber:#b7791f;--soft:#eff6e7;--shadow:0 8px 28px rgba(18,32,18,.08);--nav:rgba(255,255,255,.95)}
@@ -7300,7 +7356,7 @@ state.viewDate=date;
    GitHub Pages besitzt keinen /api/waste-Endpunkt; der IQ-Core synchronisiert
    anschließend den lokalen Datensatz über die bestehende Cloud-Bridge. */
 state.remote=false;
-row.id=Date.now();
+row.id=window.FLORESQ_SITE_MODE?crypto.randomUUID():Date.now();
 state.entries.unshift(row);
 saveLocal();
 render();
@@ -8292,7 +8348,7 @@ if("serviceWorker" in navigator){
 window.addEventListener(
 "load",
 ()=>navigator.serviceWorker
-.register("/sw.js")
+.register("./sw.js")
 .then(r=>r.update())
 .catch(()=>{})
 );
@@ -9070,7 +9126,8 @@ body.view-operational.ios-keyboard-action #capture{padding-bottom:96px!important
       <button id="iqCloudSyncNow" type="button">Jetzt prüfen & sichern</button>
       <button id="iqCloudLogout" type="button">Abmelden</button>
     </div>
-    <div class="cloud-meta">IQ-Versum Core · Standort RIBE Schwabach · Passwort wird nicht gespeichert. Die Sitzung selbst wird verschlüsselt durch den Browser verwaltet und zusätzlich im PWA-Gerätespeicher hinterlegt.</div>
+    <div class="cloud-meta" id="floresqSiteCloudMeta">IQ-Versum Core · Standort RIBE Schwabach · Passwort wird nicht gespeichert. Die Sitzung wird auf diesem Gerät verwaltet.</div>
+    <div class="modal-actions"><a class="mini-action" href="./standorte.html">Standortübersicht</a></div>
   </div>
 </dialog>
 
@@ -9088,20 +9145,23 @@ body.view-operational.ios-keyboard-action #capture{padding-bottom:96px!important
   5) Beim Start: Geräte-Sicherung restaurieren -> offene Queue senden -> Cloud laden -> UI rendern.
 */
 
-window.FLOSIQ_BUILD="2026-12-14-manual-bins";
+const ms=window.FLORESQ_SITE_MODE||null;
+const multiConfig=window.FLORESQ_MULTISITE_CONFIG||{};
+window.FLOSIQ_BUILD=ms?"2027-multisite-review":"2026-12-14-manual-bins";
 
-const IQ_CLOUD_URL="https://erfqfbbpjqqznzvgeguh.supabase.co";
-const IQ_CLOUD_KEY="sb_publishable_wYRiSInH10dpQy39MTRreA_UJ8Oyz6I";
-const IQ_SITE_KEY="ribe-schwabach";
+const IQ_CLOUD_URL=ms?(multiConfig.url||""):"https://erfqfbbpjqqznzvgeguh.supabase.co";
+const IQ_CLOUD_KEY=ms?(multiConfig.publicKey||""):"sb_publishable_wYRiSInH10dpQy39MTRreA_UJ8Oyz6I";
+const IQ_SITE_KEY=ms?ms.siteKey:"ribe-schwabach";
+const RECORD_TABLE=ms?"floresq_site_records":"iq_sync_records";
 const SESSION_KEY="flosiq_cloud_session_v3";
 const LEGACY_SESSION_KEY="flosiq_cloud_session_v2";
 const EMAIL_KEY="flosiq_cloud_email_hint_v3";
-const CACHE_NAME="flosiq-pilot2-durable-v3";
-const IDB_NAME="flosiq-pilot2-durable-v4";
+const CACHE_NAME=ms?"floresq-ms-cache-"+ms.scope:"flosiq-pilot2-durable-v3";
+const IDB_NAME=ms?"floresq-ms-db-"+ms.scope:"flosiq-pilot2-durable-v4";
 const IDB_STORE="records";
-const CACHE_STORAGE_URL=()=>`${location.origin}/__flosiq_v3__/storage.json`;
-const CACHE_SESSION_URL=()=>`${location.origin}/__flosiq_v3__/session.json`;
-const CACHE_QUEUE_URL=()=>`${location.origin}/__flosiq_v3__/queue.json`;
+const CACHE_STORAGE_URL=()=>ms?`${location.origin}/__floresq_ms__/${encodeURIComponent(ms.scope)}/storage.json`:`${location.origin}/__flosiq_v3__/storage.json`;
+const CACHE_SESSION_URL=()=>ms?`${location.origin}/__floresq_ms__/${encodeURIComponent(ms.scope)}/session.json`:`${location.origin}/__flosiq_v3__/session.json`;
+const CACHE_QUEUE_URL=()=>ms?`${location.origin}/__floresq_ms__/${encodeURIComponent(ms.scope)}/queue.json`:`${location.origin}/__flosiq_v3__/queue.json`;
 
 const ARRAY_MODELS={
   nm_entries:{type:"flosiq_waste_v1",key:row=>`waste:${String(row?.id??row?.created_at??row?.createdAt??"")}`},
@@ -9112,6 +9172,9 @@ const ARRAY_MODELS={
   flosiq_rescue_dishes_v1:{type:"flosiq_rescue_dish_v1",key:row=>`dish:${String(row?.id??row?.label??"").toLocaleLowerCase("de-DE")}`}
 };
 
+if(ms){
+  for(const key of Object.keys(ARRAY_MODELS))if(key.startsWith("flosiq_rescue"))delete ARRAY_MODELS[key];
+}
 const KV_KEYS=new Set([
   "flosiq_rescue_tracking_started_v1","flosiq_zero_bins_v1",
   "flosiq_storage_value_overrides_v1","flosiq_food_ai_v1","flosiq_value_calc_v4",
@@ -9121,6 +9184,7 @@ const KV_KEYS=new Set([
   "flosiq_chart_metric","flosiq_chart_style","flosiq_chart_trend","flosiq_chart_hide_zero",
   "flosiq_chart_mode","flosiq_chart_range","flosiq_management_modules_v1","flosiq_management_space_v1"
 ]);
+if(ms)for(const key of [...KV_KEYS])if(key.startsWith("flosiq_rescue"))KV_KEYS.delete(key);
 const TRACKED_KEYS=new Set([...Object.keys(ARRAY_MODELS),...KV_KEYS]);
 const RECORD_TYPES=[...new Set(Object.values(ARRAY_MODELS).map(x=>x.type)),"flosiq_kv_v1"];
 
@@ -9242,6 +9306,7 @@ function mergeDurableStorage(currentPack,backupPack){
 }
 
 async function durableBackupNow(){
+  if(ms&&!ms.authorized)return false;
   try{
     const current=collectTrackedStorage();
     const previous=await cacheGet(CACHE_STORAGE_URL(),null);
@@ -9263,7 +9328,7 @@ function scheduleDurableBackup(){
 }
 async function restoreDurableBackup(){
   const pack=await cacheGet(CACHE_STORAGE_URL(),null);
-  if(!pack?.storage||typeof pack.storage!=="object")return false;
+  if(!pack?.storage||typeof pack.storage!=="object"||(ms&&pack.site!==IQ_SITE_KEY))return false;
   let restored=0;
   suppressTracking=true;
   try{
@@ -9293,10 +9358,12 @@ async function restoreDurableBackup(){
 }
 
 async function persistSession(){
+  if(ms){window.FLORESQ_MS_API.saveSession(session);return;}
   if(session){nativeSetItem.call(localStorage,SESSION_KEY,JSON.stringify(session));await cachePut(CACHE_SESSION_URL(),session);}
   else{nativeRemoveItem.call(localStorage,SESSION_KEY);await cacheDelete(CACHE_SESSION_URL());}
 }
 async function restoreSession(){
+  if(ms){session=ms.authorized?ms.session:null;return session;}
   session=safeJson(localStorage.getItem(SESSION_KEY),null)||safeJson(localStorage.getItem(LEGACY_SESSION_KEY),null);
   if(!session)session=await cacheGet(CACHE_SESSION_URL(),null);
   if(session)nativeSetItem.call(localStorage,SESSION_KEY,JSON.stringify(session));
@@ -9305,6 +9372,7 @@ async function restoreSession(){
 function tokenExpiresSoon(s){return !!s?.expires_at&&Number(s.expires_at)*1000<Date.now()+60000;}
 
 async function supaFetch(path,{method="GET",body,auth=true,headers={},keepalive=false}={}){
+  if(ms&&!ms.authorized)throw new Error("Standort nicht freigegeben");
   if(auth)await ensureSession();
   const h={apikey:IQ_CLOUD_KEY,...headers};
   if(auth&&session?.access_token)h.Authorization=`Bearer ${session.access_token}`;
@@ -9321,9 +9389,12 @@ async function refreshSession(){
   if(!session?.refresh_token)throw new Error("Keine aktive Cloud-Sitzung");
   const data=await supaFetch("/auth/v1/token?grant_type=refresh_token",{method:"POST",auth:false,body:{refresh_token:session.refresh_token}});
   const expiresAt=Math.floor(Date.now()/1000)+Number(data.expires_in||3600);
-  session={...data,expires_at:expiresAt};await persistSession();return session;
+  session={...data,expires_at:expiresAt};
+  if(ms&&session?.user?.id!==ms.accountId){ms.block("Sitzungswechsel · bitte erneut anmelden");throw new Error("Sitzungswechsel");}
+  await persistSession();return session;
 }
 async function ensureSession(){
+  if(ms&&!ms.authorized)throw new Error("Standort nicht freigegeben");
   if(!session)await restoreSession();
   if(!session?.access_token)throw new Error("Nicht angemeldet");
   if(tokenExpiresSoon(session))await refreshSession();
@@ -9333,15 +9404,15 @@ function userId(){return session?.user?.id||null;}
 
 function rowDate(payload){return payload?.date||payload?.record_date||null;}
 function opKey(op){return `${op.action}|${op.type}|${op.key}`;}
-async function saveQueue(){await cachePut(CACHE_QUEUE_URL(),{schema:3,saved_at:isoNow(),ops:queue});}
-async function loadQueue(){const q=await cacheGet(CACHE_QUEUE_URL(),null);queue=Array.isArray(q?.ops)?q.ops:[];return queue;}
+async function saveQueue(){if(ms&&!ms.authorized)return;await cachePut(CACHE_QUEUE_URL(),{schema:3,site:IQ_SITE_KEY,saved_at:isoNow(),ops:queue});}
+async function loadQueue(){if(ms&&!ms.authorized)return [];const q=await cacheGet(CACHE_QUEUE_URL(),null);queue=Array.isArray(q?.ops)&&(!ms||q.site===IQ_SITE_KEY)?q.ops:[];return queue;}
 async function enqueueOperations(ops){
   if(!ops?.length)return;
   const map=new Map(queue.map(x=>[opKey(x),x]));
   for(const op of ops){
     /* Upsert/delete for same logical row: newest intent wins regardless of action. */
     for(const [k,v] of [...map.entries()])if(v.type===op.type&&v.key===op.key)map.delete(k);
-    map.set(opKey(op),{...op,enqueued_at:isoNow()});
+    map.set(opKey(op),{...op,enqueued_at:isoNow(),...(ms?{queue_id:crypto.randomUUID()}: {})});
   }
   queue=[...map.values()];
   await saveQueue();
@@ -9349,7 +9420,7 @@ async function enqueueOperations(ops){
 async function removeQueued(done){
   if(!done?.length)return;
   const doneSet=new Set(done.map(x=>`${x.type}|${x.key}`));
-  queue=queue.filter(x=>!doneSet.has(`${x.type}|${x.key}`));
+  queue=queue.filter(x=>ms?!done.some(d=>d.queue_id===x.queue_id):!doneSet.has(`${x.type}|${x.key}`));
   await saveQueue();
 }
 
@@ -9380,15 +9451,16 @@ async function upsertCloud(op,{keepalive=false}={}){
   const uid=userId();if(!uid)throw new Error("Nicht angemeldet");
   const now=isoNow();
   const row={user_id:uid,site_key:IQ_SITE_KEY,record_type:op.type,record_key:op.key,record_date:op.date||null,payload:op.payload,updated_at:now};
-  const q=new URLSearchParams({on_conflict:"user_id,site_key,record_type,record_key"});
-  await supaFetch(`/rest/v1/iq_sync_records?${q.toString()}`,{method:"POST",body:[row],headers:{Prefer:"resolution=merge-duplicates,return=minimal"},keepalive});
+  const q=new URLSearchParams({on_conflict:ms?"site_key,record_type,record_key":"user_id,site_key,record_type,record_key"});
+  await supaFetch(`/rest/v1/${RECORD_TABLE}?${q.toString()}`,{method:"POST",body:[row],headers:{Prefer:"resolution=merge-duplicates,return=minimal"},keepalive});
 }
 async function deleteCloud(op,{keepalive=false}={}){
   const uid=userId();if(!uid)throw new Error("Nicht angemeldet");
-  const q=new URLSearchParams({user_id:`eq.${uid}`,site_key:`eq.${IQ_SITE_KEY}`,record_type:`eq.${op.type}`,record_key:`eq.${op.key}`});
-  await supaFetch(`/rest/v1/iq_sync_records?${q.toString()}`,{method:"DELETE",headers:{Prefer:"return=minimal"},keepalive});
+  const q=new URLSearchParams({...(ms?{}:{user_id:`eq.${uid}`}),site_key:`eq.${IQ_SITE_KEY}`,record_type:`eq.${op.type}`,record_key:`eq.${op.key}`});
+  await supaFetch(`/rest/v1/${RECORD_TABLE}?${q.toString()}`,{method:"DELETE",headers:{Prefer:"return=minimal"},keepalive});
 }
 async function flushQueue({keepalive=false}={}){
+  if(ms&&!ms.authorized)return false;
   if(flushRunning)return false;
   if(!queue.length){
     if(session?.access_token){setPill("CLOUD LIVE",localBackupHealthy===false?"Cloud gesichert · lokale Gerätesicherung fehlgeschlagen":"Alle vorgemerkten Änderungen sind gesichert");const c=coreCounts();setHealth(localBackupHealthy===false?"bad":"good",localBackupHealthy===false?"✓ Cloud gesichert · ⚠ Gerätesicherung fehlgeschlagen":"✓ lokal gesichert · ✓ Cloud gesichert",`${c.entries} Wiegeeinträge · ${c.meals} Essenszahlen${lastCloudAt?` · ${new Date(lastCloudAt).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}`:""}`);}return true;
@@ -9412,7 +9484,7 @@ async function flushQueue({keepalive=false}={}){
 }
 
 async function trackedChange(key,oldRaw,newRaw){
-  if(suppressTracking||!TRACKED_KEYS.has(key))return;
+  if(suppressTracking||!TRACKED_KEYS.has(key)||(ms&&!ms.authorized))return;
   setPill("SICHERN …","Geräte-Sicherung wird aktualisiert");
   const ops=diffTrackedKey(key,oldRaw,newRaw);
   try{
@@ -9436,11 +9508,25 @@ Storage.prototype.removeItem=function(key){
 
 async function fetchType(type){
   const uid=userId();if(!uid)return[];
+  if(ms){
+    const all=[];
+    for(let offset=0;;offset+=500){
+      const q=new URLSearchParams({select:"site_key,record_key,record_date,payload,updated_at",site_key:`eq.${IQ_SITE_KEY}`,record_type:`eq.${type}`,order:"record_key.asc",limit:"500",offset:String(offset)});
+      const rows=await supaFetch(`/rest/v1/${RECORD_TABLE}?${q.toString()}`);
+      if(!Array.isArray(rows)||rows.some(row=>row.site_key!==IQ_SITE_KEY))throw new Error("Standorttrennung verletzt");
+      all.push(...rows);if(rows.length<500)return all;
+    }
+  }
   const q=new URLSearchParams({select:"record_key,record_date,payload,updated_at",user_id:`eq.${uid}`,site_key:`eq.${IQ_SITE_KEY}`,record_type:`eq.${type}`,order:"updated_at.asc",limit:"5000"});
-  const rows=await supaFetch(`/rest/v1/iq_sync_records?${q.toString()}`);return Array.isArray(rows)?rows:[];
+  const rows=await supaFetch(`/rest/v1/${RECORD_TABLE}?${q.toString()}`);return Array.isArray(rows)?rows:[];
 }
 async function hydrateFromCloud(){
   await ensureSession();
+  if(ms){
+    const site=await window.FLORESQ_MS_API.authorizeSite(IQ_SITE_KEY,session).catch(err=>{ms.block("Standortberechtigung nicht bestätigt. Bitte erneut anmelden.");throw err;});
+    if(!["operator","manager"].includes(site.role)){ms.block("Die Erfassungsberechtigung ist nicht mehr vorhanden.");throw new Error("Keine Erfassungsberechtigung");}
+    if(queue.length){await flushQueue();if(queue.length)throw new Error("Offene Änderungen zuerst sichern.");}
+  }
   setPill("LADEN …","FLORESQ lädt den zentralen Datenstand");
   setHealth("","Cloud-Daten werden geladen …","Betriebsdaten werden vom IQ-Versum Core aufgebaut");
   const all=await Promise.all(RECORD_TYPES.map(async type=>[type,await fetchType(type)]));
@@ -9454,8 +9540,10 @@ async function hydrateFromCloud(){
       const cloudRows=(byType[model.type]||[]).filter(x=>x?.payload&&typeof x.payload==="object");
       const cloudMap=new Map(cloudRows.map(x=>[x.record_key,x.payload]));
       /* Cloud gewinnt bei gleichen Schlüsseln; lokale Datensätze ohne Cloud-Gegenstück bleiben erhalten und werden nachgesichert. */
-      for(const [key,row] of localMap)if(!cloudMap.has(key))missingLocalOps.push({action:"upsert",type:model.type,key,date:rowDate(row),payload:clone(row)});
-      const merged=new Map(localMap);
+      if(!ms)for(const [key,row] of localMap)if(!cloudMap.has(key))missingLocalOps.push({action:"upsert",type:model.type,key,date:rowDate(row),payload:clone(row)});
+      // Shared sites use the authoritative cloud state. Old device caches must
+      // never recreate a record deleted by another authorized user.
+      const merged=ms?new Map():new Map(localMap);
       for(const [key,row] of cloudMap)merged.set(key,row);
       nativeSetItem.call(localStorage,storageKey,JSON.stringify([...merged.values()]));
     }
@@ -9464,7 +9552,7 @@ async function hydrateFromCloud(){
       const key=row?.payload?.storage_key,value=row?.payload?.value;
       if(key&&TRACKED_KEYS.has(key)&&value!==undefined&&value!==null){cloudKvKeys.add(key);nativeSetItem.call(localStorage,key,String(value));}
     }
-    for(const key of KV_KEYS){const value=localStorage.getItem(key);if(value!==null&&!cloudKvKeys.has(key))missingLocalOps.push({action:"upsert",type:"flosiq_kv_v1",key:`kv:${key}`,date:null,payload:{storage_key:key,value}});}
+    for(const key of KV_KEYS){const value=localStorage.getItem(key);if(value!==null&&!cloudKvKeys.has(key)){if(ms)nativeRemoveItem.call(localStorage,key);else missingLocalOps.push({action:"upsert",type:"flosiq_kv_v1",key:`kv:${key}`,date:null,payload:{storage_key:key,value}});}}
   }finally{suppressTracking=false;}
   if(missingLocalOps.length)await enqueueOperations(missingLocalOps);
   cloudRecordCount+=missingLocalOps.length;
@@ -9485,6 +9573,7 @@ async function hydrateFromCloud(){
 }
 
 async function login(){
+  if(ms){location.href="./standorte.html";return;}
   const email=String($c("iqCloudEmail")?.value||"").trim(),password=String($c("iqCloudPassword")?.value||"");
   if(!email||!password){setDialogStatus("Bitte E-Mail und Passwort eingeben.","bad");return;}
   const btn=$c("iqCloudLogin");if(btn)btn.disabled=true;setDialogStatus("Anmeldung läuft …");
@@ -9499,6 +9588,11 @@ async function login(){
   finally{if(btn)btn.disabled=false;}
 }
 async function logout(){
+  if(ms){
+    await settleTrackedChanges();await durableBackupNow();await flushQueue();
+    if(queue.length){setDialogStatus("Noch offene Änderungen – bitte zuerst synchronisieren.","bad");return;}
+    ms.block("Abmeldung …");await window.FLORESQ_MS_API.signOut();session=null;location.href="./standorte.html";return;
+  }
   try{if(session?.access_token)await supaFetch("/auth/v1/logout",{method:"POST"});}catch{}
   session=null;await persistSession();setSignedUi(false);setPill("CLOUD LOGIN","Geräte-Sicherung bleibt erhalten");setDialogStatus("Abgemeldet. Die Geräte-Sicherung bleibt vorhanden, neue Betriebsdaten werden erst nach erneuter Anmeldung zentral gesichert.");setHealth("","✓ Geräte-Sicherung · Cloud abgemeldet",`${queue.length} offene Änderung${queue.length===1?"":"en"}`);
 }
@@ -9568,6 +9662,25 @@ function guardCloudRequiredActions(){
 
 async function init(){
   insertHealthStrip();bindCloudUi();guardCloudRequiredActions();
+  if(ms){
+    try{
+      session=await ms.authorize();
+      const meta=$c("floresqSiteCloudMeta");
+      if(meta)meta.textContent="FLORESQ Cloud · "+ms.name+" · "+(ms.role==="manager"?"Management":"Operativ");
+      const badge=document.createElement("div");badge.className="floresq-site-label";badge.textContent="Standort: "+ms.name;
+      const shell=document.querySelector(".shell");
+      if(shell)shell.prepend(badge);
+      await loadQueue();
+      wrapOperationalSaveFlows();setSignedUi(true);
+      await flushQueue();await hydrateFromCloud();
+      ms.unlock();bootReady=true;
+      window.FLOSIQ_CLOUD_SYNC={push:manualSync,pull:hydrateFromCloud,flush:flushQueue,backup:durableBackupNow,status:()=>({user:userId(),site:IQ_SITE_KEY,queued:queue.length,build:window.FLOSIQ_BUILD})};
+    }catch(err){
+      ms.block("Standortzugang kann nicht freigegeben werden. Bitte Anmeldung, Internetverbindung und Datenbankberechtigung prüfen.");
+      console.warn("FLORESQ multi-site boot",err);
+    }
+    return;
+  }
   setPill("START …","Datensicherung wird initialisiert");setHealth("","Geräte-Sicherung wird geprüft …","FLORESQ startet Pilot 2.0");
   await loadQueue();
   const restored=await restoreDurableBackup();

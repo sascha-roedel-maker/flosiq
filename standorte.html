@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#075c40"><title>FLORESQ – Standorte</title>
+<link rel="icon" href="./icon-192.png"><link rel="stylesheet" href="./standorte.css">
+<script src="./multisite-config.js"></script><script src="./multisite-api.js"></script>
+</head>
+<body>
+<header class="top"><div class="brand"><img src="./icon-192.png" alt=""><div><strong>FLORESQ</strong><small>Standortmanagement</small></div></div><div class="top-actions"><span id="mode" class="pill">Vorschau</span><a id="adminLink" class="quiet" href="./admin.html" hidden>Administration</a><button id="changePassword" class="quiet" hidden>Passwort ändern</button><button id="logout" class="quiet" hidden>Abmelden</button></div></header>
+<main>
+<section id="loginPanel" class="login" hidden><h1>Standorte</h1><p>Mit deinem freigegebenen betrieblichen Zugang anmelden.</p><form id="loginForm"><label>E-Mail<input type="email" name="email" autocomplete="username" required></label><label>Passwort<input type="password" name="password" autocomplete="current-password" required></label><button class="primary" type="submit">Anmelden</button></form></section>
+<section id="passwordPanel" class="login" hidden><h2>Passwort ändern</h2><form id="passwordForm"><label>Bisheriges Passwort<input name="old" type="password" autocomplete="current-password" required></label><label>Neues Passwort<input name="next" type="password" autocomplete="new-password" minlength="12" maxlength="64" required></label><label>Neues Passwort wiederholen<input name="repeat" type="password" autocomplete="new-password" minlength="12" maxlength="64" required></label><button class="primary">Passwort speichern</button><button class="quiet" type="button" id="cancelPassword">Abbrechen</button></form></section><p id="passwordNotice" class="notice" role="status" hidden></p>
+<section id="overview">
+<div class="intro"><div><p class="eyebrow">Management</p><h1>Standorte im Überblick</h1><p id="subtitle">Lebensmittelverluste standortübergreifend erfassen und vergleichen.</p></div><div class="filter"><label for="days">Zeitraum</label><select id="days"><option value="7">Letzte 7 Tage</option><option value="30">Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option></select><button id="refresh" class="quiet">Aktualisieren</button></div></div>
+<p id="notice" class="notice" hidden></p>
+<div id="totals" class="stats" aria-live="polite"></div>
+<div class="section-head"><h2>Deine freigegebenen Betriebe</h2><span id="count"></span></div>
+<div id="siteList" class="sites"></div>
+<div class="footnote">Die Liste zeigt ausschließlich Standorte, für die das angemeldete Konto berechtigt ist. Essenszahlen sind gemeldete Werte; fehlende Meldungen werden nicht als null gewertet.</div>
+</section>
+<p id="error" role="alert" class="error" hidden></p>
+</main>
+<script src="./standorte.js"></script>
+</body></html>
+
