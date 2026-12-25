@@ -9,6 +9,14 @@
 - Betreiber: Standort lesen und erfassen. Viewer: nur Auswertung. Management: lesen/erfassen an ausdrücklich zugewiesenen Standorten. Mehrere Standortmitgliedschaften erlauben eine Regionalansicht. Ein Manager sieht nicht automatisch fremde Standorte.
 - Die neue Standortübersicht summiert reale erfasste Gewichte und gemeldete Essenszahlen; fehlende Werte werden nicht als 0 dargestellt. Sie enthält bewusst noch keinen methodisch fragwürdigen Kosten- oder g/Portion-Vergleich (dafür müssen gültige Bezugsgrößen geklärt sein).
 
+## Datenbank-QA – 25.12.2026
+- Separates, leeres kostenloses Supabase-Projekt (EU-Region) erstellt. Die RIBE-Produktivdatenbank wurde nicht verändert.
+- Migration 001 erfolgreich installiert. Zusätzlicher automatisierter PostgreSQL-Test `supabase/verify_multisite_qa.sql` mit vier synthetischen Konten, zwei Standorten und transaktionalem Rollback erfolgreich.
+- Geprüft: berechtigte Lese-/Schreib-/Löschvorgänge; fremde Lese-/Schreib-/Löschvorgänge abgewiesen; keine Selbstvergabe von Mitgliedschaften; Viewer nur lesend; Manager nur zugewiesene Standorte; unveränderliche Standortidentität auch für Manager; nicht zugewiesener Benutzer; Deaktivierung und Entzug; anonymer Zugriff ausgeschlossen.
+- Tabellenrechte für anonymen Zugriff, Mitgliedschaftsänderung und TRUNCATE geprüft; RLS auf allen drei neuen Tabellen aktiviert. Anschließend keine Testnutzer/Standorte/Datensätze vorhanden. Supabase Security/Performance/Health-Prüfung abgeschlossen, keine Warnungen gemeldet.
+- Bestandsprojekt separat nur lesend geprüft: 704 Legacy-Datensätze, alle einem vorhandenen Benutzer zugeordnet; Legacy-RLS beschränkt SELECT/INSERT/UPDATE/DELETE auf authentifizierten Eigentümer. Unnötiges TRUNCATE-Grant auf Legacy-Tabelle vor Einführung separater Benutzer prüfen und entziehen; Hinweise des Security-Linters zur Passwortprüfung und zur Ausführbarkeit einer bestehenden SECURITY-DEFINER-Funktion separat bewerten.
+- Browser-Smoke-Test wird in GitHub Actions mit Mock-Datenschnittstelle ausgeführt. Live-Auth-/REST- und Mehrgeräte-Tests bleiben als weitere Freigabeschritte.
+
 ## Freigabe – zwingend vor produktivem Einsatz
 1. Aktuellen Stand und die Rechte im Supabase-Projekt prüfen. Eine **Staging-Instanz mit separat angelegten Testkonten** verwenden. Das bestehende öffentliche Auth/API-Projekt und die RLS-Regeln der Legacy-Tabelle `iq_sync_records` müssen separat geprüft werden; keine neuen Benutzer im Legacy-Projekt zulassen, bevor ausgeschlossen ist, dass diese über alte Endpunkte fremde Daten abrufen können.
 2. SQL-Migration 001 im Staging ausführen. Sie ist additiv und verändert keine vorhandenen Pilotdatensätze. Es werden keine Standorte oder Nutzer automatisch freigeschaltet.
