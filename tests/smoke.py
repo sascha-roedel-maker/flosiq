@@ -3,6 +3,7 @@ from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse, parse_qs
 from datetime import date
 import json
+import os
 BASE="http://127.0.0.1:8765"
 MOCK="https://floresq-test.invalid"
 today=date.today().isoformat()
@@ -11,7 +12,7 @@ def fixture(site):
  {"site_key":site,"record_type":"flosiq_meal_v1","record_key":"meal:"+today,"record_date":today,"payload":{"date":today,"meals":50,"status":"verified"}}]
 def run():
  with sync_playwright() as p:
-  browser=p.chromium.launch(executable_path="/usr/bin/chromium",args=["--no-sandbox"])
+  browser=p.chromium.launch(**({"executable_path":os.environ["FLORESQ_CHROMIUM"]} if os.environ.get("FLORESQ_CHROMIUM") else {}),args=["--no-sandbox"])
   demo=browser.new_context(viewport={"width":1024,"height":768},service_workers="block")
   page=demo.new_page();page.goto(BASE+"/standorte.html");page.get_by_text("Musterbetrieb Nord",exact=True).wait_for()
   assert page.locator("#mode").inner_text()=="Demo · keine Echtdaten"
