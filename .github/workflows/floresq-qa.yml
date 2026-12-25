@@ -31,3 +31,4 @@ jobs:
             sleep 1
           done
           .qa-venv/bin/python tests/smoke.py
+          .qa-venv/bin/python tests/admin_smoke.py

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#075c40"><title>FLORESQ – Administration</title>
+<link rel="icon" href="./icon-192.png"><link rel="stylesheet" href="./standorte.css"><link rel="stylesheet" href="./admin.css">
+<script src="./multisite-config.js"></script><script src="./multisite-api.js"></script>
+</head><body>
+<header class="top"><div class="brand"><img src="./icon-192.png" alt=""><div><strong>FLORESQ</strong><small>Administration</small></div></div><div class="top-actions"><a class="quiet" href="./standorte.html">Standorte</a><button id="logout" class="quiet" hidden>Abmelden</button></div></header>
+<main>
+<section id="disabled" class="notice" hidden>Die Administration ist für diese Version noch nicht freigegeben. Keine Echtdaten werden geladen.</section>
+<section id="login" class="login" hidden><h1>Administration</h1><p>Nur für freigegebene Administratorkonten.</p><form id="loginForm"><label>E-Mail<input type="email" name="email" autocomplete="username" required></label><label>Passwort<input type="password" name="password" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form></section>
+<section id="panel" hidden>
+<div class="intro"><div><p class="eyebrow">Verwaltung</p><h1>Betriebe &amp; Zugänge</h1></div><button id="reload" class="quiet">Aktualisieren</button></div>
+<div class="admin-grid">
+<section class="site"><h2>Neuen Betrieb anlegen</h2><form id="siteForm"><label>Betriebsname<input name="name" maxlength="120" placeholder="WISAG – Musterbetrieb" required></label><label>Betriebsnummer / Kürzel<input name="site" pattern="[a-z0-9][a-z0-9\-]{0,62}" maxlength="63" placeholder="1002" required><small>Nur Kleinbuchstaben, Zahlen und Bindestrich. Dauerhafte ID.</small></label><button class="primary">Betrieb anlegen</button></form></section>
+<section class="site"><h2>Betrieb auswählen</h2><label>Standort<select id="siteSelect"></select></label><p id="siteState"></p><button id="toggle" class="quiet" disabled>Deaktivieren</button></section>
+<section class="site" id="newAccess"><h2>Neuen Zugang erstellen</h2><p>Für den ausgewählten Betrieb.</p><form id="userForm"><label>Betriebliche E-Mail<input type="email" name="email" maxlength="254" required autocomplete="off"></label><label>Rolle<select name="role"><option value="operator">Mitarbeiter – Erfassung</option><option value="viewer">Auswertung – nur lesen</option><option value="manager">Management – Erfassung &amp; Auswertung</option></select></label><label class="check"><input type="checkbox" name="verified" required> Ich habe die betriebliche Adresse und Berechtigung geprüft.</label><button class="primary">Zugang erstellen</button></form></section>
+<section class="site"><h2>Vorhandenen Zugang zuweisen</h2><p>Benutze Konto-ID und E-Mail aus einem bestehenden FLORESQ-Zugang.</p><form id="assignForm"><label>Konto-ID<input name="user" required placeholder="UUID"></label><label>E-Mail<input type="email" name="email" required></label><label>Rolle<select name="role"><option value="operator">Mitarbeiter – Erfassung</option><option value="viewer">Auswertung – nur lesen</option><option value="manager">Management – Erfassung &amp; Auswertung</option></select></label><button class="primary">Zugang zuweisen</button></form></section></div>
+<section class="site credentials" id="credentials" hidden><h2 id="credTitle">Zugang erstellt</h2><p>Das zufällig erzeugte Passwort wird nur hier angezeigt. Sicher und persönlich übergeben, nicht per unverschlüsselter Nachricht versenden. Es wird keine E-Mail verschickt.</p><dl id="credList"></dl><button id="dismiss" class="quiet">Zugangsdaten ausblenden</button></section>
+<div class="section-head"><h2>Zugänge dieses Betriebs</h2></div><div id="members" class="site"></div>
+</section>
+<p id="status" role="status" class="notice" hidden></p><p id="error" role="alert" class="error" hidden></p>
+</main><script src="./admin.js"></script></body></html>

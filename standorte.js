@@ -51,8 +51,23 @@ async function render(){
     err(e.message+" Bitte Anmeldung und Standortberechtigung prüfen.");
   }finally{if(version===generation)$("refresh").disabled=false;}
 }
-function showLogin(){$("loginPanel").hidden=false;$("overview").hidden=true;$("logout").hidden=true;clear($("siteList"));clear($("totals"));}
-function showLive(){$("loginPanel").hidden=true;$("overview").hidden=false;$("logout").hidden=false;$("mode").textContent="Cloud";return render();}
+function showLogin(){$("adminLink").hidden=true;$("changePassword").hidden=true;$("passwordPanel").hidden=true;$("passwordForm").reset();$("loginPanel").hidden=false;$("overview").hidden=true;$("logout").hidden=true;clear($("siteList"));clear($("totals"));}
+async function adminLink(){
+  const version=session?.user?.id;
+  try{const c=window.FLORESQ_MULTISITE_CONFIG;const r=await fetch(c.url.replace(/\/$/,"")+"/functions/v1/floresq-admin",{method:"POST",headers:{apikey:c.publicKey,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({action:"status"}),cache:"no-store"});
+  if(r.ok&&(await r.json()).admin===true&&session?.user?.id===version)$("adminLink").hidden=false;}catch{}
+}
+function showLive(){$("changePassword").hidden=false;adminLink();$("loginPanel").hidden=true;$("overview").hidden=false;$("logout").hidden=false;$("mode").textContent="Cloud";return render();}
+$("changePassword").addEventListener("click",()=>{$("passwordPanel").hidden=false;$("passwordNotice").hidden=true;$("passwordPanel").scrollIntoView({block:"start"});});
+$("cancelPassword").addEventListener("click",()=>{$("passwordForm").reset();$("passwordPanel").hidden=true;});
+$("passwordForm").addEventListener("submit",async e=>{e.preventDefault();err();const f=new FormData(e.target),b=e.target.querySelector("button");if(f.get("next")!==f.get("repeat")){err("Die neuen Passwörter stimmen nicht überein.");return;}b.disabled=true;try{
+ const before=await api.ensureSession(),email=before.user.email;
+ if(!email)throw Error("E-Mail des Kontos fehlt.");
+ const fresh=await api.signIn(email,String(f.get("old")));
+ if(fresh.user.id!==before.user.id)throw Error("Ungültiges Konto.");
+ await api.request("/auth/v1/user",{method:"PUT",session:fresh,body:{password:String(f.get("next"))}});
+ await api.signOut();session=null;sites=[];++generation;showLogin();$("passwordNotice").hidden=false;$("passwordNotice").textContent="Passwort geändert. Bitte mit dem neuen Passwort anmelden.";
+ }catch(e){err(e.message);}finally{b.disabled=false;e.target.reset();}});
 $("days").addEventListener("change",render);$("refresh").addEventListener("click",render);
 $("logout").addEventListener("click",async()=>{++generation;await api.signOut();session=null;sites=[];showLogin();err();});
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();err();const f=new FormData(e.target),button=e.target.querySelector("button");button.disabled=true;try{session=await api.signIn(String(f.get("email")),String(f.get("password")));e.target.reset();await showLive();}catch(error){err(error.message);}finally{button.disabled=false;}});
@@ -67,3 +82,4 @@ if(demo){
   if(api.readSession())api.ensureSession().then(s=>{session=s;showLive();}).catch(()=>{api.saveSession(null);});
 }
 })();
+
