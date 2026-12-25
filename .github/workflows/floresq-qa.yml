@@ -1,0 +1,33 @@
+name: FLORESQ multi-site smoke tests
+on:
+  push:
+    branches: ['floresq/multisite-access-control']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Unit tests (mock API)
+        run: node tests/unit.cjs
+      - name: Install pinned browser test dependency
+        run: |
+          python3 -m venv .qa-venv
+          .qa-venv/bin/python -m pip install playwright==1.62.0
+          .qa-venv/bin/python -m playwright install --with-deps chromium
+      - name: Isolated browser smoke test (mock API)
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/floresq-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do
+            curl -fsS http://127.0.0.1:8765/standorte.html >/dev/null && break
+            sleep 1
+          done
+          .qa-venv/bin/python tests/smoke.py
